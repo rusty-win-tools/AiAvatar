@@ -56,6 +56,16 @@ Only the built-in, non-human robot parts are available. The model must return ex
 - The description (up to 1,200 characters), selected model name, instructions and feature schema go to the local service. Gallery entries and images do not. Use a trusted local-only service: it reports its own models and may log requests. The app does not install or start it.
 - If the list is empty, verify that Ollama is running with a compatible local model, then check again. Requests time out after two minutes. If a model cannot follow the schema, try another model, shorten the description or continue manually.
 
+## Worksets and offline guide
+
+Open **Worksets** from the sidebar or press **Ctrl+Alt+J**. Search page names,
+saved worksets and the built-in guide. Press Enter to open the first matching page.
+Choose **Build**, add pages in the order you use them, rearrange the steps and
+save a named workset. Reopen it under **Saved** and choose a step to go there.
+Press **Ctrl+Alt+J** again to pick up at the next step. A step changes the view;
+it never automatically runs a command. Up to 24 worksets are stored locally in
+`worksets.txt` alongside appearance settings.
+
 ## Build
 
 Use stable Rust for MSVC, Visual Studio C++ build tools and the Windows SDK including the resource compiler. Install the Rust target and MSVC libraries for the desired architecture. Run in PowerShell from the project root:
