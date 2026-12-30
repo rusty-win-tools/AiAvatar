@@ -1,0 +1,82 @@
+<p align="center"><img src="docs/images/banner.svg" width="100%" alt="Rusty AI Avatar: Design original illustrated avatars with local AI"></p>
+<h1 align="center"><img src="docs/images/icon.svg" width="40" height="40" align="middle" alt=""> Rusty AI Avatar</h1>
+<p align="center"><a href="#windows-downloads">Install</a> &middot; <a href="#make-a-design">Make a design</a> &middot; <a href="#keyboard-shortcuts">Shortcuts</a> &middot; <a href="#privacy-and-limits">Privacy</a> &middot; <a href="#build">Build</a> &middot; <a href="https://github.com/rusty-win-tools/AiAvatar/blob/main/docs/images/icon.ico?raw=true">Windows icon</a></p>
+
+Draw an original robot avatar from editable layers. The Studio, gallery and PNG export work entirely offline, without a model. An optional local language model can suggest **feature choices**, not pictures. The same built-in vector renderer draws every preview and export.
+
+## Windows downloads
+
+Sign in to GitHub with access to this repository. Check **Settings > System > About > System type** if you're unsure which file to use.
+
+| Your PC | Installer | Portable |
+| --- | --- | --- |
+| Intel or AMD (x64) | [Install x64](https://github.com/rusty-win-tools/AiAvatar/releases/latest/download/AiAvatar-windows-x64.msi) | [x64 ZIP](https://github.com/rusty-win-tools/AiAvatar/releases/latest/download/AiAvatar-windows-x64.zip) |
+| Windows on Arm (ARM64) | [Install ARM64](https://github.com/rusty-win-tools/AiAvatar/releases/latest/download/AiAvatar-windows-arm64.msi) | [ARM64 ZIP](https://github.com/rusty-win-tools/AiAvatar/releases/latest/download/AiAvatar-windows-arm64.zip) |
+
+- **Installer:** Close the app before updating. Run the MSI, then open **Rusty AI Avatar** from Start. It installs for your account only. Uninstall in **Settings > Apps** without removing your data or portable copies.
+- **Portable:** Extract the ZIP to a folder and run `AiAvatar.exe`. No setup is required.
+
+The [latest release](https://github.com/rusty-win-tools/AiAvatar/releases/latest) includes standalone executables and checksums.
+To check a download, compare its `Get-FileHash` result in PowerShell with the entry for that filename in `SHA256SUMS.txt`.
+
+Use Windows 10 or 11 with an OpenGL-capable graphics driver.
+
+## Make a design
+
+1. In **Studio**, choose a palette, then scroll through **Layers** to pick the shell, crown, eyes, mouth, chest badge and backdrop. **Clear** gives the PNG a transparent background; the checkerboard is only a preview.
+2. **Variation** keeps those choices and advances the seed. Drag or type a seed from 0 to 999999 for different poses and details. Reproduce a design with the same seed **and** layers. **Randomize** changes the combination. Undo and redo work within the current editing session.
+3. Select **Save design** and give it a unique name. **Saved designs** lets you search by name, palette or seed, preview an entry without replacing the editor, then **Open in Studio**. Update it or choose **Save as new** with another name. An asterisk marks unsaved edits.
+4. Under the preview, choose 128, 256, 512, 1024 or 2048 pixels per side and **Export PNG**. The current preview is redrawn at that resolution. A PNG is a flattened image, not an editable project.
+
+## Optional: from a prompt
+
+1. Start a trusted local installation of Ollama separately. Use a locally installed GGUF chat model that supports JSON-schema output, disable cloud features in Ollama, and ensure the model fits your machine's memory.
+2. Open **From a prompt**, select **Check models** and choose an installed model. Describe colors and features, for example: “A sleepy violet explorer with a beacon, calm smile and stars.”
+3. **Suggest design** sends the description to local Ollama. Review the suggested palette and six other layer choices, then **Use in Studio** or **Dismiss**. Stop cancels a pending request. Offline, invalid or incomplete responses leave the studio design unchanged.
+
+Only the built-in, non-human robot parts are available. The model must return exactly seven named, allowed string choices. The app rejects extra keys, unknown values, arbitrary assets and free-form replies. It cannot import photos, reproduce portraits or named characters, execute code, or draw model-provided graphics.
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+S | Save an editable design in Studio |
+| Ctrl+R | Randomize in Studio |
+| Ctrl+Z / Ctrl+Y | Undo / redo in Studio outside text fields |
+| Ctrl+E | Export the currently displayed design |
+| Ctrl+F | Search Saved designs |
+| Ctrl+Enter | Request a suggestion on From a prompt |
+| Esc | Stop a pending request or dismiss a dialog |
+| Ctrl+B | Toggle the sidebar |
+
+## Privacy and limits
+
+- Up to 120 named designs are saved as unencrypted JSON at `%LOCALAPPDATA%\Rusty\AiAvatar\gallery.json`. Appearance is stored alongside it. The gallery contains names, seeds and layer choices, not prompts or images. If loading fails, the app protects that file. Back it up and move it aside before saving a fresh gallery, or repair it and restart.
+- No requests are made at startup. Model discovery uses `GET /api/tags` and suggestions use `POST /api/chat` only at `127.0.0.1:11434`. The app filters out cloud aliases and unverified entries, and rechecks model metadata before sending text. There are no redirects, proxies, remote requests, automatic downloads or online fallback.
+- The description (up to 1,200 characters), selected model name, instructions and feature schema go to the local service. Gallery entries and images do not. Use a trusted local-only service: it reports its own models and may log requests. The app does not install or start it.
+- If the list is empty, verify that Ollama is running with a compatible local model, then check again. Requests time out after two minutes. If a model cannot follow the schema, try another model, shorten the description or continue manually.
+
+## Build
+
+Use stable Rust for MSVC, Visual Studio C++ build tools and the Windows SDK including the resource compiler. Install the Rust target and MSVC libraries for the desired architecture. Run in PowerShell from the project root:
+
+```powershell
+cargo test --locked
+.\release.ps1 -Architecture x64
+.\release.ps1 -Architecture arm64
+```
+
+The release script checks formatting and Clippy, runs native tests (or cross-compiles them), and writes the executable and portable ZIP to `dist`. Tests use synthetic HTTP responses, gallery fixtures and real offline PNG rendering.
+
+### Build the Windows installer
+
+From the repository root in PowerShell 7.3 or later, with the .NET 8 SDK or newer:
+
+```powershell
+.\release.ps1 -Architecture x64
+.\installer\build.ps1 -Architecture x64
+```
+
+Use `arm64` in both commands for Windows on Arm. The installer script restores WiX 5.0.2
+in a temporary folder and checks the packaged executable against the ZIP before writing
+the MSI to `dist`.
