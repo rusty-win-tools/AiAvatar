@@ -6,7 +6,7 @@ Draw an original robot avatar from editable layers. The Studio, gallery and PNG 
 
 ## Windows downloads
 
-Sign in to GitHub with access to this repository. Check **Settings > System > About > System type** if you're unsure which file to use.
+Choose the download that matches **Settings > System > About > System type**. No GitHub account is required.
 
 | Your PC | Installer | Portable |
 | --- | --- | --- |
@@ -17,7 +17,9 @@ Sign in to GitHub with access to this repository. Check **Settings > System > Ab
 - **Portable:** Extract the ZIP to a folder and run `AiAvatar.exe`. No setup is required.
 
 The [latest release](https://github.com/rusty-win-tools/AiAvatar/releases/latest) includes standalone executables and checksums.
-To check a download, compare its `Get-FileHash` result in PowerShell with the entry for that filename in `SHA256SUMS.txt`.
+To verify an MSI, ZIP or EXE, open PowerShell in your download folder and run
+`Get-FileHash .\AiAvatar-windows-x64.msi -Algorithm SHA256`, replacing the filename with yours.
+Compare the hash with the entry for that filename in `SHA256SUMS.txt` from the same release.
 
 Use Windows 10 or 11 with an OpenGL-capable graphics driver.
 
@@ -55,6 +57,16 @@ Only the built-in, non-human robot parts are available. The model must return ex
 - No requests are made at startup. Model discovery uses `GET /api/tags` and suggestions use `POST /api/chat` only at `127.0.0.1:11434`. The app filters out cloud aliases and unverified entries, and rechecks model metadata before sending text. There are no redirects, proxies, remote requests, automatic downloads or online fallback.
 - The description (up to 1,200 characters), selected model name, instructions and feature schema go to the local service. Gallery entries and images do not. Use a trusted local-only service: it reports its own models and may log requests. The app does not install or start it.
 - If the list is empty, verify that Ollama is running with a compatible local model, then check again. Requests time out after two minutes. If a model cannot follow the schema, try another model, shorten the description or continue manually.
+
+## Worksets and offline guide
+
+Open **Worksets** from the sidebar or press **Ctrl+Alt+J**. Search page names,
+saved worksets and the built-in guide. Press Enter to open the first matching page.
+Choose **Build**, add pages in the order you use them, rearrange the steps and
+save a named workset. Reopen it under **Saved** and choose a step to go there.
+Press **Ctrl+Alt+J** again to pick up at the next step. A step changes the view;
+it never automatically runs a command. Up to 24 worksets are stored locally in
+`worksets.txt` alongside appearance settings.
 
 ## Build
 
