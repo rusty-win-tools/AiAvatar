@@ -68,6 +68,23 @@ Press **Ctrl+Alt+J** again to pick up at the next step. A step changes the view;
 it never automatically runs a command. Up to 24 worksets are stored locally in
 `worksets.txt` alongside appearance settings.
 
+## WinUI 3 preview
+
+The optional WinUI 3 interface uses a local Rust engine. It stores its own settings
+and Worksets under `%LOCALAPPDATA%\Rusty\AiAvatar.WinUI`. The release downloads
+still use the original interface; some features and shortcuts differ.
+
+From the repository root, with the .NET 10 SDK, Windows App Runtime 2, stable Rust
+for MSVC, Visual C++ tools and the Windows SDK:
+
+```powershell
+dotnet build .\winui\RustyAiAvatar.csproj -c Release -r win-x64
+cargo test --locked --release --manifest-path .\winui\engine\Cargo.toml
+```
+
+Open `RustyAiAvatar.exe` in the build output. Keep `rusty-aiavatar-engine.exe` and
+the other output files beside it. Press **Ctrl+Alt+J** for Worksets and help.
+
 ## Build
 
 Use stable Rust for MSVC, Visual Studio C++ build tools and the Windows SDK including the resource compiler. Install the Rust target and MSVC libraries for the desired architecture. Run in PowerShell from the project root:
