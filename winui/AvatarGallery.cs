@@ -7,18 +7,19 @@ namespace RustyPreview;
 
 public sealed partial class MainWindow
 {
-    private readonly TextBox filter = new() { Header = "Search saved designs", PlaceholderText = "Name, palette or seed" };
+    private readonly TextBox filter = new() { PlaceholderText = "Search by name, palette or seed" };
     private readonly ListView gallery = new() { MaxHeight = 380, SelectionMode = ListViewSelectionMode.Single };
     private readonly TextBlock galleryCount = Note("");
     private readonly TextBlock galleryName = Heading("");
-    private readonly StackPanel galleryCanvas = new() { Spacing = 12 };
+    private readonly Border galleryCanvas = new() { Visibility = Visibility.Collapsed };
     private readonly Button restoreDesign = new() { Visibility = Visibility.Collapsed };
-    private readonly TextBlock emptyGallery = Note("");
+    private readonly Border emptyGallery = new();
     private int? galleryId;
     private bool populating;
 
     private FrameworkElement GalleryPage()
     {
+        AutomationProperties.SetName(filter, "Search saved designs (Ctrl+F)");
         AutomationProperties.SetName(gallery, "Saved designs");
         gallery.SelectionChanged += async (_, _) =>
         {
@@ -28,16 +29,15 @@ public sealed partial class MainWindow
         {
             if (!populating && startup?.IsCompletedSuccessfully == true) await GuardAsync(FilterAsync);
         };
-        galleryCanvas.Children.Add(galleryName);
-        galleryCanvas.Children.Add(Canvas(2));
-        galleryCanvas.Children.Add(Bar(ActionButton("Open in Studio", OpenDesignAsync, true),
-            ActionButton("Delete", DeleteDesignAsync)));
+        galleryName.TextWrapping = TextWrapping.Wrap;
+        galleryCanvas.Child = Card(Stack(galleryName, Canvas(2), RustyUi.Toolbar(
+            ActionButton("Open in Studio", OpenDesignAsync, true), ActionButton("Delete", DeleteDesignAsync))));
         var clear = IconButton("\uE711", "Clear search");
         clear.Click += (_, _) => { filter.Text = ""; filter.Focus(FocusState.Keyboard); };
         restoreDesign.Click += async (_, _) => await GuardAsync(RestoreDesignAsync);
-        return Columns(Scroll(Card(Stack(emptyGallery, galleryCanvas))),
-            Scroll(Stack(Card(Stack(Row(new Grid(), filter, clear), galleryCount, restoreDesign, gallery)), Card(
-                Note(@"Only the name, layers and seed are saved under %LOCALAPPDATA%\Rusty\AiAvatar.WinUI. Opening a design resets Studio history.")))));
+        var browser = Stack(Card(Stack(Row(new Grid(), filter, clear), galleryCount, restoreDesign, gallery)),
+            Note(@"Only the name, layers and seed are saved under %LOCALAPPDATA%\Rusty\AiAvatar.WinUI. Opening a design resets Studio history."));
+        return Artboard(2, new Border { Child = Stack(emptyGallery, galleryCanvas) }, browser);
     }
 
     private async Task SaveDesignAsync()
@@ -55,7 +55,7 @@ public sealed partial class MainWindow
         var errorBar = new InfoBar { Severity = InfoBarSeverity.Error, IsClosable = false };
         var dialog = new ContentDialog
         {
-            XamlRoot = Root.XamlRoot, Title = "Save editable design",
+            XamlRoot = Root.XamlRoot, RequestedTheme = Root.RequestedTheme, Title = "Save editable design",
             Content = Stack(errorBar, name, Note(existing
                 ? "Update replaces your saved design. To keep both, give your copy a new name and choose Save as new."
                 : "Your name, seed and seven layers will be saved locally. The prompt and PNG are not stored.")),
@@ -116,13 +116,17 @@ public sealed partial class MainWindow
                 if (!$"{name} {description}".Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
                 int id = entry.GetProperty("id").GetInt32();
                 if (id == galleryId) selected = gallery.Items.Count;
-                var tile = Stack(Label(name), Note(description));
+                var title = Label(name);
+                title.TextWrapping = TextWrapping.Wrap;
+                title.TextTrimming = TextTrimming.None;
+                var tile = Stack(title, Note(description));
                 tile.Spacing = 3;
-                var item = new ListViewItem { Content = tile, Tag = id };
+                var item = new ListViewItem { Content = tile, Tag = id, Style = StyleFor("ResultItem") };
                 AutomationProperties.SetName(item, $"{name}, {description}");
                 gallery.Items.Add(item);
             }
             galleryCount.Text = $"{gallery.Items.Count} shown  ·  {entries.GetArrayLength()} of 120 saved";
+            gallery.Visibility = ShowIf(gallery.Items.Count > 0);
             if (gallery.Items.Count != 0)
             {
                 gallery.SelectedIndex = selected;
@@ -142,14 +146,22 @@ public sealed partial class MainWindow
         if (gallery.SelectedItem is not ListViewItem { Tag: int id })
         {
             galleryId = null;
-            emptyGallery.Text = studio.GetProperty("entries").GetArrayLength() == 0
-                ? "Your gallery is empty. Save a design from Studio to keep its editable layers."
-                : "No matching designs. Try a different name, palette or seed.";
+            emptyGallery.Child = studio.GetProperty("entries").GetArrayLength() == 0
+                ? RustyUi.Empty("\uE8B9", "No saved designs", "Choose Save design in Studio to keep the seed and editable layers.")
+                : RustyUi.Empty("\uE721", "No matching designs", "Try a different name, palette or seed, or clear the search.");
             return;
         }
         galleryId = id;
-        emptyGallery.Text = "Drawing saved design…";
-        var view = await CallAsync(new { op = "preview", source = "gallery", id });
+        emptyGallery.Child = Note("Drawing saved design…");
+        JsonElement view;
+        try { view = await CallAsync(new { op = "preview", source = "gallery", id }); }
+        catch
+        {
+            if (galleryId == id)
+                emptyGallery.Child = Stack(RustyUi.Empty("\uE7BA", "Couldn’t load the design", "Check the error and retry the preview."),
+                    ActionButton("Retry preview", SelectSavedAsync));
+            throw;
+        }
         if (galleryId != id) return;
         await DrawAsync(2, view);
         if (galleryId != id) return;

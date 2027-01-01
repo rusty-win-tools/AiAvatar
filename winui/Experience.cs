@@ -24,12 +24,12 @@ public sealed partial class MainWindow
     private readonly int[] renderSequence = new int[3];
     private readonly JsonElement[] displayed = new JsonElement[3];
     private readonly Button[] retryPreview = new Button[3];
-    private readonly StackPanel layerControls = new() { Spacing = 12 };
+    private readonly Border layerControls = new();
     private readonly Dictionary<string, ComboBox> layerPickers = [];
     private readonly RadioButtons palette = new() { Header = "Palette", MaxColumns = 2 };
     private readonly NumberBox seed = new()
     {
-        Header = "Seed", Minimum = 0, Maximum = 999999, SmallChange = 1, LargeChange = 100,
+        Minimum = 0, Maximum = 999999, SmallChange = 1, LargeChange = 100,
         SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline
     };
     private readonly TextBlock canvasTitle = Heading("New design");
@@ -58,19 +58,8 @@ public sealed partial class MainWindow
         };
         undo.Click += async (_, _) => await GuardAsync(() => ChangeAsync(new { op = "undo" }));
         redo.Click += async (_, _) => await GuardAsync(() => ChangeAsync(new { op = "redo" }));
-        var studioTools = Bar(undo, redo, ActionButton("Save design…", SaveDesignAsync, true));
-        var variations = Bar(ActionButton("Variation", () => ChangeAsync(new { op = "variation" })),
-            ActionButton("Randomize", () => ChangeAsync(new { op = "randomize" })));
-        var editor = Stack(Card(Stack(variations, Row(new Grid(), seed, ActionButton("Explore…", ExploreSeedsAsync)),
-                Note("Drag through poses with Explore, or use Variation for the next seed. Your layers stay the same."))),
-            Card(Stack(Heading("Layers"), palette, layerControls)), ActionButton("Choose features from a prompt…", () =>
-            {
-                GoTo(1);
-                return Task.CompletedTask;
-            }));
-        var canvas = Stack(canvasTitle, Canvas(0), renderProgress,
-            Note("Clear backdrop: the checkerboard is only a preview. PNG export preserves transparency."));
-        AddPage("Studio", "\uE790", WithActivity(Columns(Scroll(Card(canvas)), Scroll(editor))), InitializeAsync, studioTools);
+        var studioTools = RustyUi.Toolbar(undo, redo, ActionButton("Save design…", SaveDesignAsync, true));
+        AddPage("Studio", "\uE790", WithActivity(StudioPage()), InitializeAsync, studioTools);
         AddPage("From a prompt", "\uE945", WithActivity(PromptPage()), ShowPromptAsync, BackToStudio());
         AddPage("Saved designs", "\uE8B9", WithActivity(GalleryPage()), ShowGalleryAsync, BackToStudio());
         AddAccelerator(VirtualKey.S, VirtualKeyModifiers.Control, async () =>
@@ -106,29 +95,48 @@ public sealed partial class MainWindow
         return panel;
     }
 
-    private static StackPanel Bar(params UIElement[] items)
-    {
-        var panel = Stack(items);
-        panel.Orientation = Orientation.Horizontal;
-        panel.Spacing = 8;
-        return panel;
-    }
-
     private static ScrollViewer Scroll(UIElement content) => new()
     {
         Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new(0, 0, 10, 8),
         HorizontalScrollMode = ScrollMode.Disabled
     };
 
-    private static Grid Columns(FrameworkElement left, FrameworkElement right)
+    private FrameworkElement StudioPage()
     {
-        var grid = new Grid { ColumnSpacing = 10 };
-        grid.ColumnDefinitions.Add(new());
-        grid.ColumnDefinitions.Add(new());
-        Grid.SetColumn(right, 1);
-        grid.Children.Add(left);
-        grid.Children.Add(right);
-        return grid;
+        AutomationProperties.SetName(seed, "Seed");
+        seed.SizeChanged += (_, e) => seed.SpinButtonPlacementMode = e.NewSize.Width < 164
+            ? NumberBoxSpinButtonPlacementMode.Compact : NumberBoxSpinButtonPlacementMode.Inline;
+        var explore = ActionButton("Explore…", ExploreSeedsAsync);
+        var next = ActionButton("Variation", () => ChangeAsync(new { op = "variation" }));
+        var random = ActionButton("Randomize", () => ChangeAsync(new { op = "randomize" }));
+        var fromPrompt = ActionButton("From a prompt…", () => { GoTo(1); return Task.CompletedTask; });
+        var pose = Card(Stack(Row(Label("Seed"), seed, explore), RustyUi.Toolbar(next, random),
+            Note("Explore nearby poses or choose Variation for the next seed. Randomize also changes the layers.")));
+        var layers = Card(Stack(Row(Heading("Layers"), new Grid(), fromPrompt), palette, layerControls));
+        canvasTitle.TextWrapping = TextWrapping.Wrap;
+        return Artboard(0, Card(Stack(canvasTitle, Canvas(0))), Stack(pose, layers));
+    }
+
+    private ScrollViewer Artboard(int index, Border display, FrameworkElement controls)
+    {
+        const double breakpoint = 660;
+        var tools = Scroll(controls);
+        tools.Padding = new(0, 0, 8, 0);
+        display.VerticalAlignment = VerticalAlignment.Top;
+        var layout = index == 0 ? RustyUi.Pair(display, tools, breakpoint, 1.04)
+            : RustyUi.Pair(tools, display, breakpoint, index == 2 ? .82 : 1);
+        var page = Scroll(layout);
+        void Fit()
+        {
+            bool stacked = layout.ActualWidth < breakpoint;
+            double height = page.ActualHeight - 10;
+            tools.MaxHeight = stacked ? double.PositiveInfinity : Math.Max(220, height);
+            portraits[index].MaxHeight = Math.Clamp(height - (index == 2 ? 225 : 185), 176, stacked ? 320 : 512);
+            if (index == 2) gallery.MaxHeight = stacked ? 168 : Math.Max(160, height - 208);
+        }
+        layout.SizeChanged += (_, _) => Fit();
+        page.SizeChanged += (_, _) => Fit();
+        return page;
     }
 
     private static TextBlock Note(string text)
@@ -142,9 +150,9 @@ public sealed partial class MainWindow
     private StackPanel Canvas(int page)
     {
         var image = portraits[page];
-        image.MaxHeight = 470;
-        image.MaxWidth = 470;
+        image.MaxHeight = image.MaxWidth = 512;
         image.Stretch = Stretch.Uniform;
+        image.HorizontalAlignment = HorizontalAlignment.Center;
         AutomationProperties.SetName(image, "Robot preview");
         var size = sizes[page];
         size.MinWidth = 106;
@@ -163,7 +171,16 @@ public sealed partial class MainWindow
             else await DrawAsync(page, page == 1 && hasSuggestion ? suggestionView : studio.GetProperty("view"));
         });
         retryPreview[page].Visibility = Visibility.Collapsed;
-        return Stack(image, descriptions[page], retryPreview[page], Bar(size, ActionButton("Export PNG", ExportImageAsync)));
+        var frame = new Grid { Children = { image } };
+        if (page == 0)
+        {
+            renderProgress.VerticalAlignment = VerticalAlignment.Bottom;
+            AutomationProperties.SetName(renderProgress, "Drawing avatar");
+            frame.Children.Add(renderProgress);
+        }
+        var export = ActionButton("Export PNG", ExportImageAsync);
+        ToolTipService.SetToolTip(export, "Export the displayed robot as a PNG (Ctrl+E)");
+        return Stack(frame, descriptions[page], retryPreview[page], RustyUi.Toolbar(size, export));
     }
 
     private async Task InitializeAsync()
@@ -186,21 +203,23 @@ public sealed partial class MainWindow
         var options = studio.GetProperty("choices");
         var swatches = studio.GetProperty("palettes");
         var colors = options.GetProperty("palette").GetProperty("enum");
+        palette.SizeChanged += (_, e) => palette.MaxColumns = e.NewSize.Width >= 336 ? 3 : e.NewSize.Width >= 220 ? 2 : 1;
         for (int i = 0; i < colors.GetArrayLength(); i++)
         {
-            var inks = Bar();
-            inks.Spacing = 2;
+            var inks = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
             foreach (var ink in swatches[i].EnumerateArray().Take(3))
             {
                 uint rgb = ink.GetUInt32();
                 inks.Children.Add(new Border
                 {
-                    Width = 20, Height = 11, CornerRadius = new(3),
+                    Width = 17, Height = 13, CornerRadius = new(3),
                     Background = new SolidColorBrush(Color.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb))
                 });
             }
             var name = TitleCase(colors[i].ToString());
-            var option = new RadioButton { Content = Stack(inks, Caption(name)) };
+            var swatch = Stack(inks, Caption(name));
+            swatch.Spacing = 3;
+            var option = new RadioButton { Content = swatch };
             AutomationProperties.SetName(option, name);
             palette.Items.Add(option);
         }
@@ -225,7 +244,7 @@ public sealed partial class MainWindow
             layerPickers.Add(key, combo);
             controls.Add(combo);
         }
-        for (int i = 0; i < controls.Count; i += 2) layerControls.Children.Add(Columns(controls[i], controls[i + 1]));
+        layerControls.Child = RustyUi.Tiles(controls, 118, 3);
         seed.ValueChanged += async (_, args) =>
         {
             if (syncing) return;
@@ -332,7 +351,8 @@ public sealed partial class MainWindow
         retryPreview[page].Visibility = Visibility.Collapsed;
         var description = view.GetProperty("description").ToString();
         portraits[page].Source = bitmap;
-        descriptions[page].Text = description;
+        bool clear = displayed[page].GetProperty("features").GetProperty("background").ToString() == "clear";
+        descriptions[page].Text = clear ? $"{description}\nThe checkerboard is transparent in the exported PNG." : description;
         AutomationProperties.SetName(portraits[page], $"Robot preview: {description}");
     }
 
