@@ -19,7 +19,7 @@ public sealed partial class MainWindow
             if (hostDialog) return;
             var dialog = new ContentDialog
             {
-                XamlRoot = Root.XamlRoot, Title = "Gallery protected", CloseButtonText = "Close",
+                XamlRoot = Root.XamlRoot, RequestedTheme = Root.RequestedTheme, Title = "Gallery protected", CloseButtonText = "Close",
                 Content = Stack(Note(studio.GetProperty("warning").ToString()),
                     Note("Back up gallery.json in %LOCALAPPDATA%\\Rusty\\AiAvatar.WinUI. Repair it and reopen the app, or move it aside before saving a new gallery."))
             };
@@ -27,7 +27,7 @@ public sealed partial class MainWindow
             try { await dialog.ShowAsync(); }
             finally { hostDialog = false; }
         });
-        var row = Row(new Grid(), message, Bar(stop, details));
+        var row = Row(new Grid(), message, RustyUi.Toolbar(stop, details));
         row.Margin = new(0, 0, 0, 8);
         row.Visibility = Visibility.Collapsed;
         statusRows.Add((row, message, stop, details));
@@ -60,7 +60,7 @@ public sealed partial class MainWindow
         if (hostDialog || hostClosing) return false;
         var dialog = new ContentDialog
         {
-            XamlRoot = Root.XamlRoot, Title = title, Content = detail, PrimaryButtonText = accept,
+            XamlRoot = Root.XamlRoot, RequestedTheme = Root.RequestedTheme, Title = title, Content = detail, PrimaryButtonText = accept,
             SecondaryButtonText = hostIndex != 0 ? "Return to Studio" : "", CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close
         };
@@ -88,9 +88,10 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(picture, "Seed preview");
         var prompt = new ContentDialog
         {
-            XamlRoot = Root.XamlRoot, Title = "Explore nearby seeds", PrimaryButtonText = "Use this seed",
+            XamlRoot = Root.XamlRoot, RequestedTheme = Root.RequestedTheme,
+            Title = "Explore nearby seeds", PrimaryButtonText = "Use this seed",
             IsPrimaryButtonEnabled = false, CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close,
-            Content = Stack(picture, label, slider, Note("Drag or use arrow keys. Only the chosen seed goes into your undo history."))
+            Content = Scroll(Stack(picture, label, slider, Note("Drag or use arrow keys. Only the chosen seed goes into your undo history.")))
         };
         var delay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(95) };
         int chosen = initial;
