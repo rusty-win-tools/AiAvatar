@@ -59,9 +59,16 @@ Only the built-in, non-human robot parts are available. The model must return ex
 ## Privacy and limits
 
 - Up to 120 named designs are saved as unencrypted JSON at `%LOCALAPPDATA%\Rusty\AiAvatar.WinUI\gallery.json`. Appearance is stored alongside it. The gallery contains names, seeds and layer choices, not prompts or images. If loading fails, the app protects that file. Back it up and move it aside before saving a fresh gallery, or repair it and restart.
-- No requests are made at startup. Model discovery uses `GET /api/tags` and suggestions use `POST /api/chat` only at `127.0.0.1:11434`. The app filters out cloud aliases and unverified entries, and rechecks model metadata before sending text. There are no redirects, proxies, remote requests, automatic downloads or online fallback.
+- No model requests are made at startup. Model discovery uses `GET /api/tags` and suggestions use `POST /api/chat` only at `127.0.0.1:11434`. The app filters out cloud aliases and unverified entries, and rechecks model metadata before sending text. For model requests there are no redirects, proxies, remote requests, automatic downloads or online fallback.
 - The description (up to 1,200 characters), selected model name, instructions and feature schema go to the local service. Gallery entries and images do not. Use a trusted local-only service: it reports its own models and may log requests. The app does not install or start it.
 - If the list is empty, verify that Ollama is running with a compatible local model, then check again. Requests time out after two minutes. If a model cannot follow the schema, try another model, shorten the description or continue manually.
+
+## App updates
+
+**App updates > Check for updates** compares this copy with the latest stable release on GitHub.
+Turn on **Check automatically** for daily checks while the app is open and an in-app notice for each new version.
+Checks are optional and off by default. They request only this app's public release address, never upload
+your files or install anything. Check preferences and results are saved locally.
 
 ## Worksets and offline guide
 
